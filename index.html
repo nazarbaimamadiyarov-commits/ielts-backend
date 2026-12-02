@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IELTS API</title>
+<style>
+  :root { --bg:#f6f7fb; --card:#fff; --text:#1c1e26; --muted:#6b7280; --line:#e3e6ee; --brand:#4f46e5; --code:#0f172a; --codetext:#e2e8f0; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1117; --card:#181b24; --text:#e8eaf0; --muted:#9aa3b2; --line:#2a2f3c; --brand:#818cf8; --code:#0b0d12; --codetext:#d6dbe6; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:20px 24px 4px; }
+  h1 { margin:0 0 6px; font-size:24px; }
+  header p { margin:0; color:var(--muted); font-size:14px; }
+  code.base { background:var(--card); border:1px solid var(--line); padding:2px 8px; border-radius:6px; }
+  .wrap { display:grid; grid-template-columns: 340px 1fr; gap:16px; padding:16px 24px 32px; align-items:start; }
+  @media (max-width: 800px) { .wrap { grid-template-columns: 1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  h2 { margin:0 0 12px; font-size:16px; }
+  .ep { display:flex; gap:8px; align-items:center; padding:8px; border-radius:8px; cursor:pointer; font-size:13px; border:1px solid transparent; }
+  .ep:hover, .ep.active { background:var(--bg); border-color:var(--line); }
+  .ep small { color:var(--muted); display:block; }
+  .m { font-weight:700; font-size:11px; min-width:56px; text-align:center; padding:3px 0; border-radius:5px; color:#fff; }
+  .GET{background:#16a34a}.POST{background:#2563eb}.PUT{background:#d97706}.PATCH{background:#9333ea}.DELETE{background:#dc2626}
+  label { display:block; font-size:12px; color:var(--muted); margin:12px 0 4px; }
+  input, select, textarea { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; font-size:13px; }
+  textarea { min-height:140px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .row { display:grid; grid-template-columns: 120px 1fr; gap:8px; }
+  button { margin-top:14px; padding:10px 20px; border:0; border-radius:8px; background:var(--brand); color:#fff; font-weight:600; cursor:pointer; font-size:14px; }
+  button:disabled { opacity:.6; }
+  pre { margin:0; background:var(--code); color:var(--codetext); padding:14px; border-radius:8px; overflow:auto; max-height:420px; font-size:12.5px; white-space:pre-wrap; word-break:break-word; }
+  .status { font-size:12px; color:var(--muted); margin:14px 0 6px; }
+  .hint { font-size:12px; color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>IELTS Backend API</h1>
+  <p>Endpointni chapdan tanlang → "Yuborish". 🔒 = ADMIN_KEY kerak. Frontend uchun asosiy manzil: <code class="base" id="base"></code></p>
+</header>
+<div class="wrap">
+  <div class="card">
+    <h2>Endpointlar</h2>
+    <div id="list"></div>
+  </div>
+  <div class="card">
+    <h2>Sinov oynasi</h2>
+    <label>Admin kalit (X-API-Key) — faqat shu brauzerda saqlanadi</label>
+    <input id="adminKey" type="password" placeholder="ADMIN_KEY">
+    <label>Foydalanuvchi tokeni (Authorization: Bearer) — register/login javobidagi "token"</label>
+    <input id="userToken" placeholder="token">
+    <div class="row">
+      <div><label>Metod</label>
+        <select id="method"><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option></select></div>
+      <div><label>URL</label><input id="url" value="/api/health"></div>
+    </div>
+    <label>JSON body (POST/PUT/PATCH uchun)</label>
+    <textarea id="body" spellcheck="false"></textarea>
+    <button id="send">Yuborish</button>
+    <div class="status" id="status"></div>
+    <pre id="out">Natija shu yerda ko'rinadi</pre>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+$("base").textContent = location.origin;
+const store = {
+  get(k){ try { return localStorage.getItem(k) || ""; } catch { return ""; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch {} }
+};
+$("adminKey").value = store.get("ielts_admin");
+$("userToken").value = store.get("ielts_token");
+$("adminKey").oninput = (e) => store.set("ielts_admin", e.target.value);
+$("userToken").oninput = (e) => store.set("ielts_token", e.target.value);
+
+function pick(ep, el) {
+  document.querySelectorAll(".ep").forEach((x) => x.classList.remove("active"));
+  el.classList.add("active");
+  $("method").value = ep.method;
+  $("url").value = ep.url;
+  $("body").value = ep.body ? JSON.stringify(ep.body, null, 2) : "";
+}
+fetch("/api/endpoints").then((r) => r.json()).then((eps) => {
+  eps.forEach((ep) => {
+    const d = document.createElement("div");
+    d.className = "ep";
+    const lock = ep.lock ? " 🔒" : "";
+    d.innerHTML = '<span class="m ' + ep.method + '">' + ep.method + '</span><span>' + ep.url + lock + '<small>' + ep.title + '</small></span>';
+    d.onclick = () => pick(ep, d);
+    $("list").appendChild(d);
+  });
+}).catch(() => { $("list").textContent = "Ro'yxatni yuklab bo'lmadi"; });
+
+$("send").onclick = async () => {
+  const btn = $("send"); btn.disabled = true;
+  const method = $("method").value;
+  const headers = { "Content-Type": "application/json" };
+  if ($("adminKey").value) headers["X-API-Key"] = $("adminKey").value;
+  if ($("userToken").value) headers["Authorization"] = "Bearer " + $("userToken").value;
+  const opts = { method, headers };
+  if (method !== "GET" && method !== "DELETE" && $("body").value.trim()) opts.body = $("body").value;
+  const t0 = performance.now();
+  try {
+    const r = await fetch($("url").value, opts);
+    const text = await r.text();
+    let shown = text;
+    try {
+      const j = JSON.parse(text); shown = JSON.stringify(j, null, 2);
+      if (j.token) { $("userToken").value = j.token; store.set("ielts_token", j.token); }
+    } catch {}
+    $("status").textContent = r.status + " " + r.statusText + " · " + Math.round(performance.now() - t0) + " ms";
+    $("out").textContent = shown;
+  } catch (e) {
+    $("status").textContent = "Xato";
+    $("out").textContent = String(e);
+  }
+  btn.disabled = false;
+};
+</script>
+</body>
+</html>
